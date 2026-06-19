@@ -41,7 +41,7 @@ Backend outbound HTTP calls include `User-Agent: tovloy-backend/1.0` to pass Clo
 - ✅ Callback URL shown in edit mode (read-only)
 - ✅ History/pending pages: human-readable method label, paid status, `paid_at`
 - ✅ `PayModal`: emits stable keys (`cash`, `transfer`, gateway id)
-- ⬜ Manual "Шалгах" button per booking in admin
+- ✅ Manual "Шалгах" button per booking in admin (pending + history pages + history detail panel)
 
 ### Frontend (booking ref page)
 - ✅ Theme applied immediately from lookup response (no flash)
@@ -72,73 +72,86 @@ Backend outbound HTTP calls include `User-Agent: tovloy-backend/1.0` to pass Clo
 - ✅ `callbackUrl` built server-side: `https://api.neelttei.com/api/pay/{slug}/{gateway_id}/callback/`
 
 ### Backend — needs changing
-- ⬜ `paid_at` field on Order (migration needed — currently only Invoice has it)
-- ⬜ `initiate_payment`: accept `returnUrl` from frontend, forward to processor, save `payment_method` to gateway id
-- ⬜ `initiate_payment`: drop HTML/instructions/bleach handling — only `{invoiceId, redirectUrl}` response needed
-- ⬜ `initiate_payment`: add `checkApiUrl` support alongside existing `checkoutUrl`
-- ⬜ `payment_callback`: set `paid_at = now()` when marking paid
-- ⬜ `public_check_payment` — new endpoint: POST to gateway `checkApiUrl`, mark paid if confirmed
-- ⬜ `public_set_payment_method` — new endpoint: save `cash`/`transfer`/gateway-id to `payment_method`
-- ⬜ Lookup/order-detail response: include `org_theme_*` or equivalent for immediate theme on order page
+- ✅ `paid_at` field on Order (migration 0014)
+- ✅ `payment_method` max_length 16→64 to hold gateway UUIDs (migration 0015)
+- ✅ `initiate_payment`: accepts `returnUrl` from frontend, sends `{ref, amount, callbackUrl, returnUrl}` to processor
+- ✅ `initiate_payment`: saves gateway UUID to `payment_method` at initiate time
+- ✅ `initiate_payment`: redirect-only response `{invoiceId, redirectUrl}` — HTML/bleach removed
+- ✅ `initiate_payment`: reads `checkoutApiUrl` (falls back to `checkoutUrl`)
+- ✅ `normalize_payment_gateways`: stores `checkoutApiUrl` + `checkApiUrl`, accepts both old and new field names
+- ✅ `payment_callback`: sets `paid_at = now()` when marking paid; matches on `payment_method` (gateway UUID)
+- ✅ `payment_callback`: accepts `ref` field alongside legacy `orderCode`
+- ✅ `order_payload`: includes `paidAt`
+- ✅ `public_check_payment` — new: POST to gateway `checkApiUrl`, marks paid if confirmed
+- ✅ `public_set_payment_method` — new: saves `cash`/`transfer`/gateway-uuid to `payment_method`
+- ✅ Order detail / shop data response: theme applied via layout SSR (no flash — layout fetches `/api/public/<slug>/` server-side before render)
 
 ### Admin
-- ✅ Gateway CRUD in settings form (name, checkoutUrl, enabled, secret shown once)
-- ⬜ Gateway modal: add `checkApiUrl` field + guide + GenAI prompt (matching book admin modal)
-- ⬜ Manual "Шалгах" button per order
+- ✅ Gateway CRUD in settings form (name, checkoutApiUrl, checkApiUrl, enabled, secret shown once on create)
+- ✅ Gateway modal: `checkoutApiUrl` + `checkApiUrl` fields, "Хэрхэн ажилладаг вэ?" guide, GenAI prompt with copy, callback URL in edit mode
+- ✅ Manual "Шалгах" button per order (shown when gateway payment initiated but unpaid)
 
 ### Frontend (order confirmation page)
-- ✅ Shows bank transfer details (bankName, accountNumber, accountHolder)
-- ✅ Shows paid/unpaid badge
-- ✅ `OnlinePaymentPanel` handles redirect case already (`window.location.href = redirectUrl`)
-- ⬜ Replace `OnlinePaymentPanel` with unified `MethodRow` UI matching book (cash, transfer, gateways all as rows)
-- ⬜ Gateway row: "Төлбөр хийгээгүй бол / Төлбөр хийсэн бол" two-column layout
-- ⬜ On page load: if gateway pending, call check endpoint once silently
-- ⬜ Remove polling (3s interval) — replace with on-load check + manual "Шалгах" button
-- ⬜ Blocking overlay during pay/check
-- ⬜ `payment_method` saved when method row clicked (not just at checkout initiation)
+- ✅ `PaymentPanel` client component — unified `MethodRow` for cash, transfer, gateways
+- ✅ On load: silently calls check endpoint once if gateway payment was initiated but unpaid
+- ✅ No polling — manual "Шалгах" button with blocking overlay
+- ✅ "Төлбөр хийгээгүй бол / Төлбөр хийсэн бол" two-column layout in gateway row
+- ✅ `payment_method` saved to DB when any method row is clicked
+- ✅ Last selected method restored on page reload; auto-expands only if one method total
+- ✅ `paidAt` shown on success
+- ✅ Bank transfer details shown inline in transfer row (no separate section)
+- ✅ Paid/unpaid state fully client-side after initial server render
 
 ---
 
 ## box — delibox.app
 
 ### Backend
-- ⬜ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on order entity (migration)
-- ⬜ `payment_gateways` JSON on org settings
-- ⬜ `PaymentGatewaysView` — admin CRUD
-- ⬜ `SetPaymentMethodView`
-- ⬜ `GatewayCheckoutView` — redirect flow
-- ⬜ `GatewayCheckPaymentView`
-- ⬜ `PaymentCallbackView` — HMAC verify
-- ⬜ `User-Agent: tovloy-backend/1.0` on outbound HTTP calls
+- ✅ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on order entity (migration)
+- ✅ `payment_gateways` JSON on store settings
+- ✅ `PaymentGatewaysView` — admin add, enable/disable, rotate, delete
+- ✅ `SetPaymentMethodView`
+- ✅ `GatewayCheckoutView` — redirect flow
+- ✅ `GatewayCheckPaymentView`
+- ✅ `PaymentCallbackView` — HMAC verify
+- ✅ `User-Agent: delibox-backend/1.0` on outbound HTTP calls
 
 ### Admin
-- ⬜ Gateway CRUD + payment settings modal
-- ⬜ Method labels + paid status in order list/detail
+- ✅ Gateway add/toggle/delete + payment settings panel
+- ✅ Method labels + paid status in order history/detail + manual override
 
 ### Frontend
-- ⬜ Unified method row UI
-- ⬜ Redirect flow + on-load check
-- ⬜ "Шалгах" manual button, blocking overlay
+- ✅ Unified method row UI
+- ✅ Redirect flow + on-load check
+- ✅ "Шалгах" manual button, blocking overlay
 
 ---
 
 ## menu — shiree.com
 
 ### Backend
-- ⬜ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on order entity (migration)
-- ⬜ `payment_gateways` JSON on restaurant settings
-- ⬜ `PaymentGatewaysView` — admin CRUD
-- ⬜ `SetPaymentMethodView`
-- ⬜ `GatewayCheckoutView` — redirect flow
-- ⬜ `GatewayCheckPaymentView`
-- ⬜ `PaymentCallbackView` — HMAC verify
-- ⬜ `User-Agent: tovloy-backend/1.0` on outbound HTTP calls
+- ✅ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on Order (migration 0004)
+- ✅ `payment_gateways` JSON field on Restaurant (migration 0012)
+- ✅ `payment_gateways` admin CRUD — `GET/PATCH /api/setup/payment-gateways/`
+- ✅ `public_set_payment_method` — POST `/api/menu/<slug>/orders/<id>/set-payment-method/`
+- ✅ `public_initiate_payment` — redirect flow, SSRF-protected, saves gateway UUID + invoiceId
+- ✅ `public_check_payment` — POSTs to checkApiUrl, marks paid if confirmed
+- ✅ `public_payment_callback` — HMAC-SHA256 via `X-Shiree-Signature`, marks paid
+- ✅ `admin_check_payment` — admin manually checks payment status per order
+- ✅ `User-Agent: shiree-menu/1.0` on outbound HTTP calls
+- ✅ `validate_table` response includes enabled `payment_gateways`
+- ✅ `restaurant_settings` response includes `payment_gateways`
+- ✅ `OrderReadSerializer` includes payment fields
 
 ### Admin
-- ⬜ Gateway CRUD + payment settings modal
-- ⬜ Method labels + paid status in order list/detail
+- ✅ Gateway CRUD in setup/account page (add, edit, delete, toggle enabled, secret shown once)
+- ✅ GenAI prompt with copy button in gateway form
+- ✅ Callback URL shown in edit mode
+- ✅ Manual "Шалгах" button per order in order history
 
 ### Frontend
-- ⬜ Unified method row UI
-- ⬜ Redirect flow + on-load check
-- ⬜ "Шалгах" manual button, blocking overlay
+- ✅ Payment panel on `/sent` page — gateway rows with Төлөх / Шалгах
+- ✅ On load: silently checks once if gateway payment was initiated but unpaid
+- ✅ Last selected method restored from sessionStorage
+- ✅ Paid state shown with timestamp
+- ✅ Order `id` + payment state passed via sessionStorage from CartScreen
