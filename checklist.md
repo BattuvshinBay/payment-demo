@@ -1,164 +1,144 @@
 # Payment Integration Checklist
 
-Track progress across all four apps.
+Overall status: **✅ complete across all four products**.
 
-- `plan.md` — how client apps integrate with payment gateways (redirect flow, endpoints, security)
-- `mock-payment/` — mock payment processor for testing (`https://mock-payment.tuvshin.dev`)
-- `architecture.md` — system overview
+Legend: ✅ implemented and deployed.
 
-Legend: ✅ done · ⬜ todo · 🚧 in progress
+## Shared contract
 
----
+- ✅ Static cash and bank-transfer methods.
+- ✅ Dynamic external gateways configured per organization/store.
+- ✅ Stable gateway ID stored as `payment_method`.
+- ✅ Processor invoice ID stored before redirect.
+- ✅ Redirect-only processor UI.
+- ✅ Server-generated callback URL.
+- ✅ One-time return-page check; no continuous polling.
+- ✅ Manual customer and admin check actions.
+- ✅ Signed, idempotent callbacks.
+- ✅ SSRF-protected HTTPS checkout/check requests.
+- ✅ Public storefront responses exclude callback secrets.
+- ✅ Admin method/status controls.
+- ✅ Paid timestamp displayed.
 
-## Architecture
-
-Each app talks directly to the org's payment processor (no shared Payment Service layer).
-The processor is configured per-org: `checkoutApiUrl`, `checkApiUrl`, shared secret.
-All processors must implement the redirect flow documented in `plan.md`.
-
-Backend outbound HTTP calls include `User-Agent: tovloy-backend/1.0` to pass Cloudflare bot checks.
-
----
-
-## book — tovloy.com ✅
-
-### Backend
-- ✅ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on Booking (migration 0021)
-- ✅ `payment_gateways` JSON on Organization (`id`, `name`, `enabled`, `checkoutApiUrl`, `checkApiUrl`, `secretHash`)
-- ✅ `PaymentGatewaysView` — admin CRUD (add / update / delete, secret hashed on create)
-- ✅ `SetPaymentMethodView` — saves `cash`, `transfer`, or gateway id to `payment_method`
-- ✅ `GatewayCheckoutView` — POSTs to `checkoutApiUrl` with `{ref, amount, callbackUrl, returnUrl}`, persists `invoiceId` + `payment_method`, returns `{invoiceId, redirectUrl}`
-- ✅ `GatewayCheckPaymentView` — POSTs to `checkApiUrl` with `{ref}`, marks paid if `status=paid`
-- ✅ `PaymentCallbackView` — HMAC-SHA256 verify on `X-Tovloy-Signature`, marks booking paid
-- ✅ Lookup response includes `payment_method`, `paid_at`, `payment_gateway_id`, `org_theme_palette`, `org_theme_mode`
-- ✅ `User-Agent: tovloy-backend/1.0` on all outbound HTTP calls (bypasses Cloudflare)
-- ✅ `callbackUrl` built server-side: `{API_BASE_URL}/api/orgs/{slug}/pay/{gateway_id}/callback/`
-- ✅ `returnUrl` forwarded from frontend (`window.location.href`) — not constructed server-side
-
-### Admin
-- ✅ Gateway CRUD on payment settings page
-- ✅ Modal: inputs at top, "Хэрхэн ажилладаг вэ?" guide, GenAI prompt with copy button
-- ✅ Callback URL shown in edit mode (read-only)
-- ✅ History/pending pages: human-readable method label, paid status, `paid_at`
-- ✅ `PayModal`: emits stable keys (`cash`, `transfer`, gateway id)
-- ✅ Manual "Шалгах" button per booking in admin (pending + history pages + history detail panel)
-
-### Frontend (booking ref page)
-- ✅ Theme applied immediately from lookup response (no flash)
-- ✅ All methods shown as unified `MethodRow` components (cash, transfer, gateways)
-- ✅ Clicking any method row saves to DB immediately (`setPaymentMethod`)
-- ✅ Last selected method restored on page reload
-- ✅ Only auto-expand when exactly one method exists; otherwise restore from `payment_method`
-- ✅ Gateway row: "Төлбөр хийгээгүй бол" / "Төлбөр хийсэн бол" two-column layout
-- ✅ "Төлөх" → `gatewayCheckout` → `window.location.href = redirectUrl`
-- ✅ "Шалгах" → `gatewayCheck` → updates paid state if confirmed
-- ✅ Blocking overlay + spinner while pay/check in flight
-- ✅ On load: if `payment_gateway_id` set and unpaid, silently call check once
-- ✅ Paid state shows method label + `paid_at`
-- ✅ Error messages shown for both gateway and check failures
-
----
-
-## shop — neelttei.com
-
-### Backend — existing
-- ✅ `is_paid`, `payment_method`, `payment_status`, `payment_gateway_id`, `payment_gateway_name` on Order
-- ✅ `ShopSettings.payments` JSON: `{cashOnDelivery, bankTransfer, bankName, accountNumber, accountHolder, gateways[]}`
-- ✅ `gateways[]` schema: `{id, name, checkoutUrl, enabled, secretHash}` — note: field is `checkoutUrl` not `checkoutApiUrl`
-- ✅ `public_initiate_payment` — SSRF-protected, POSTs to `checkoutUrl`, saves `payment_gateway_id`
-- ✅ `public_payment_callback` — HMAC-SHA256 via `X-Neelttei-Signature`, marks `is_paid`/`payment_status`
-- ✅ `public_order_detail` — returns full order including `isPaid`, `paymentMethod`, `paymentGatewayId`
-- ✅ `User-Agent: Neelttei-Shop/1.0` on outbound HTTP calls (already set)
-- ✅ `callbackUrl` built server-side: `https://api.neelttei.com/api/pay/{slug}/{gateway_id}/callback/`
-
-### Backend — needs changing
-- ✅ `paid_at` field on Order (migration 0014)
-- ✅ `payment_method` max_length 16→64 to hold gateway UUIDs (migration 0015)
-- ✅ `initiate_payment`: accepts `returnUrl` from frontend, sends `{ref, amount, callbackUrl, returnUrl}` to processor
-- ✅ `initiate_payment`: saves gateway UUID to `payment_method` at initiate time
-- ✅ `initiate_payment`: redirect-only response `{invoiceId, redirectUrl}` — HTML/bleach removed
-- ✅ `initiate_payment`: reads `checkoutApiUrl` (falls back to `checkoutUrl`)
-- ✅ `normalize_payment_gateways`: stores `checkoutApiUrl` + `checkApiUrl`, accepts both old and new field names
-- ✅ `payment_callback`: sets `paid_at = now()` when marking paid; matches on `payment_method` (gateway UUID)
-- ✅ `payment_callback`: accepts `ref` field alongside legacy `orderCode`
-- ✅ `order_payload`: includes `paidAt`
-- ✅ `public_check_payment` — new: POST to gateway `checkApiUrl`, marks paid if confirmed
-- ✅ `public_set_payment_method` — new: saves `cash`/`transfer`/gateway-uuid to `payment_method`
-- ✅ Order detail / shop data response: theme applied via layout SSR (no flash — layout fetches `/api/public/<slug>/` server-side before render)
-
-### Admin
-- ✅ Gateway CRUD in settings form (name, checkoutApiUrl, checkApiUrl, enabled, secret shown once on create)
-- ✅ Gateway modal: `checkoutApiUrl` + `checkApiUrl` fields, "Хэрхэн ажилладаг вэ?" guide, GenAI prompt with copy, callback URL in edit mode
-- ✅ Manual "Шалгах" button per order (shown when gateway payment initiated but unpaid)
-
-### Frontend (order confirmation page)
-- ✅ `PaymentPanel` client component — unified `MethodRow` for cash, transfer, gateways
-- ✅ On load: silently calls check endpoint once if gateway payment was initiated but unpaid
-- ✅ No polling — manual "Шалгах" button with blocking overlay
-- ✅ "Төлбөр хийгээгүй бол / Төлбөр хийсэн бол" two-column layout in gateway row
-- ✅ `payment_method` saved to DB when any method row is clicked
-- ✅ Last selected method restored on page reload; auto-expands only if one method total
-- ✅ `paidAt` shown on success
-- ✅ Bank transfer details shown inline in transfer row (no separate section)
-- ✅ Paid/unpaid state fully client-side after initial server render
-
----
-
-## box — delibox.app
+## Book — tovloy.com ✅
 
 ### Backend
-- ✅ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on order entity (migration)
-- ✅ `payment_gateways` JSON on store settings
-- ✅ `PaymentGatewaysView` — admin add, enable/disable, rotate, delete
-- ✅ `SetPaymentMethodView`
-- ✅ `GatewayCheckoutView` — redirect flow
-- ✅ `GatewayCheckPaymentView`
-- ✅ `PaymentCallbackView` — HMAC verify
-- ✅ `User-Agent: delibox-backend/1.0` on outbound HTTP calls
+
+- ✅ Booking payment fields: `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id`.
+- ✅ Organization `payment_gateways` configuration.
+- ✅ Admin gateway create/update/delete and secret rotation.
+- ✅ Static/gateway method selection.
+- ✅ Checkout, check, and callback endpoints.
+- ✅ `X-Tovloy-Signature` callback verification.
+- ✅ Server callback URL and frontend-supplied return URL.
+- ✅ Outbound `tovloy-backend/1.0` user agent.
 
 ### Admin
-- ✅ Gateway add/toggle/delete + payment settings panel
-- ✅ Method labels + paid status in order history/detail + manual override
 
-### Frontend
-- ✅ Unified method row UI
-- ✅ Redirect flow + on-load check
-- ✅ "Шалгах" manual button, blocking overlay
+- ✅ Payment settings independent of confirmation-fee settings.
+- ✅ Gateway modal, instructions, GenAI prompt, and callback URL.
+- ✅ Method, paid state, and timestamp in pending/history views.
+- ✅ Manual processor check and manual override.
 
----
+### Customer
 
-## menu — shiree.com
+- ✅ Immediate themed booking-reference page.
+- ✅ Unified method rows.
+- ✅ Redirect, return, one-time check, and manual check.
+- ✅ Blocking gateway action state and errors.
+- ✅ Restored selection and paid state.
+
+## Shop — neelttei.com ✅
 
 ### Backend
-- ✅ `is_paid`, `payment_method`, `paid_at`, `payment_gateway_id` on Order (migration 0004)
-- ✅ `payment_gateways` JSON field on Restaurant (migration 0012)
-- ✅ `payment_gateways` admin CRUD — `GET/PATCH /api/setup/payment-gateways/`
-- ✅ `public_set_payment_method` — POST `/api/menu/<slug>/orders/<id>/set-payment-method/`
-- ✅ `public_initiate_payment` — redirect flow, SSRF-protected, saves gateway UUID + invoiceId
-- ✅ `public_check_payment` — POSTs to checkApiUrl, marks paid if confirmed
-- ✅ `public_payment_callback` — HMAC-SHA256 via `X-Shiree-Signature`, marks paid
-- ✅ `admin_check_payment` — admin manually checks payment status per order
-- ✅ `User-Agent: shiree-menu/1.0` on outbound HTTP calls
-- ✅ `validate_table` response includes enabled `payment_gateways`
-- ✅ `restaurant_settings` response includes `payment_gateways`
-- ✅ `OrderReadSerializer` includes payment fields
-- ✅ Cash/COD + bank-transfer toggles and descriptions on Restaurant (migration 0013)
-- ✅ Public payment actions require the matching table QR token
-- ✅ Staff payment PATCH supports separate method and paid-status changes
-- ✅ Order-history row serializer includes payment fields
+
+- ✅ Order payment fields including `paid_at` and gateway-compatible method length.
+- ✅ `ShopSettings.payments` with static methods and gateways.
+- ✅ Compatibility for legacy `checkoutUrl`; canonical `checkoutApiUrl` and `checkApiUrl`.
+- ✅ SSRF-safe checkout/check requests.
+- ✅ Redirect initiation persists gateway ID and invoice ID.
+- ✅ Public check and static-method endpoints.
+- ✅ `X-Neelttei-Signature` callback verification.
+- ✅ Order payload includes paid state and timestamp.
+
+### Admin/customer
+
+- ✅ Gateway CRUD, one-time secret, guide, prompt, and callback URL.
+- ✅ Manual order check.
+- ✅ Unified confirmation-page methods and transfer details.
+- ✅ Redirect, return-page check, manual check, blocking state, and paid timestamp.
+
+## Box — delibox.app ✅
+
+### Backend
+
+- ✅ Order payment fields and store gateway settings.
+- ✅ Gateway add/enable/rotate/delete.
+- ✅ Set-method, checkout, check, and callback operations.
+- ✅ `X-Delibox-Signature` callback verification.
+- ✅ Outbound `delibox-backend/1.0` user agent.
+
+### Admin/customer
+
+- ✅ Cash, transfer, and external processor settings.
+- ✅ Separate paid-status toggle and payment-method modal.
+- ✅ Method/status in dashboard and order views.
+- ✅ Unified storefront method rows.
+- ✅ Redirect, one-time return check, manual check, and blocking state.
+
+## Menu — shiree.app ✅
+
+### Backend
+
+- ✅ Order payment fields (orders migration 0004).
+- ✅ Restaurant gateways (restaurants migration 0012).
+- ✅ Cash/transfer settings and descriptions (restaurants migration 0013).
+- ✅ Gateway admin API and write-only/generated secret.
+- ✅ Set-method, checkout, check, callback, and admin-check operations.
+- ✅ SSRF-safe DNS-pinned outbound HTTPS.
+- ✅ `X-Shiree-Signature` callback verification.
+- ✅ Table payment proof token and confirmation order reference.
+- ✅ Staff method/status PATCH and history serializer fields.
+- ✅ Callback base defaults to `https://api.shiree.app`.
+- ✅ Outbound `shiree-menu/1.0 (+https://shiree.app)` user agent.
 
 ### Admin
-- ✅ Gateway CRUD in setup/account page (add, edit, delete, toggle enabled, secret shown once)
-- ✅ GenAI prompt with copy button in gateway form
-- ✅ Callback URL shown in edit mode
-- ✅ Manual "Шалгах" button per order in order history
-- ✅ Static cash/COD and bank-transfer settings beside external gateways
-- ✅ Separate paid-status toggle and click-to-close payment-method modal per order
 
-### Frontend
-- ✅ Payment panel on `/sent` page — gateway rows with Төлөх / Шалгах
-- ✅ On load: silently checks once if gateway payment was initiated but unpaid
-- ✅ Last selected method restored from sessionStorage
-- ✅ Paid state shown with timestamp
-- ✅ Order `id` + payment state passed via sessionStorage from CartScreen
-- ✅ Cash, transfer, and external gateways shown as one unified method list
+- ✅ Autosaving cash/transfer settings.
+- ✅ External gateway CRUD, prompt, callback URL, and one-time secret.
+- ✅ Separate paid toggle and click-to-close method modal.
+- ✅ Manual gateway check.
+- ✅ Two independent notification switches:
+  - new-order notification;
+  - payment-completion notification.
+
+### Customer
+
+- ✅ Payment methods on the sent/confirmation page.
+- ✅ Centered brand “Төлбөр төлөх” divider.
+- ✅ Confirmation URL carries order ID with session fallback.
+- ✅ Static and gateway method rows.
+- ✅ Redirect, invoice persistence, one-time return check, and manual check.
+- ✅ Dark-theme paid/total styling and paid timestamp.
+
+### Notifications
+
+- ✅ New-order alerts can be enabled independently.
+- ✅ Payment-completion alerts can be enabled independently.
+- ✅ Payment transition is claimed once across callback, check, and admin paths.
+- ✅ Payment-only mode sends all order items/options, note, total, method, status, and timestamp.
+- ✅ Compatibility migration preserves the earlier paid-only preference.
+
+## Test processor
+
+- ✅ Mock redirect processor supports checkout, hosted pay page, return URL, check, callback, reset, and callback replay.
+- ✅ Dashboard available at `https://mock-payment.tuvshin.dev`.
+
+## Operational follow-up
+
+No client-app payment implementation remains. Future work is operational:
+
+- provision real provider adapter URLs and credentials;
+- monitor callback/check failures;
+- rotate gateway secrets as required;
+- keep provider research in `processors/` aligned with the generic redirect contract.

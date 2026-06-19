@@ -1,5 +1,7 @@
 # Payment Service — API Specification
 
+> **Historical proposal — not deployed.** The four products do not depend on this centralized service. Keep this file only as design material if a shared provider adapter is built later. Any future service must expose the redirect contract in [plan.md](plan.md): `{invoiceId, redirectUrl}`, a reference-based check endpoint, and product-specific signed callbacks. QR/deeplink payload rendering and frontend auto-polling described below are not part of the live client-app architecture.
+
 **App name:** `payment`
 **Base URL:** `https://payment.yourdomain.mn`
 **Purpose:** Central service that handles all payment processors (QPay, Khanbank, Golomt, TDB, SocialPay, StorePay, ~80 total). The four client apps (shop, book, box, menu) talk only to this service — never to payment processors directly.

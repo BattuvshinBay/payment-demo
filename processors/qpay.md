@@ -1,5 +1,7 @@
 # QPay Payment Processor
 
+> **Provider research, not a client-app UI contract.** A QPay adapter may use QR images and deeplinks internally, but the deployed Book/Shop/Box/Menu frontends use only the generic redirect flow in [../plan.md](../plan.md). The adapter must host the QPay UI itself and return `{invoiceId, redirectUrl}`; product pages do not render QPay QR/deeplink payloads or auto-poll.
+
 QPay is a Mongolian payment aggregator that supports mobile wallets (Golomt, Khan, TDB, Capitron, etc.) via a single QR code / deeplinks.
 
 ## How it works

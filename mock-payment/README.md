@@ -1,6 +1,6 @@
 # Mock Payment Processor
 
-A minimal fake payment gateway for testing the book/shop/box/menu payment integration locally and on staging.
+A minimal fake payment gateway for testing the shared redirect/check contract locally and on staging.
 
 **Dashboard:** https://mock-payment.tuvshin.dev  
 **Port (local):** 5099
@@ -130,12 +130,12 @@ When a ref is marked paid, the mock POSTs to the registered `callbackUrl`:
 }
 ```
 
-**Header:**
+**Header (current mock default):**
 ```
 X-Tovloy-Signature: sha256=<HMAC-SHA256 of body using SHARED_SECRET>
 ```
 
-The app backend verifies this signature and marks the booking as paid.
+The mock sends the same signature in all deployed product headers: `X-Tovloy-Signature`, `X-Neelttei-Signature`, `X-Delibox-Signature`, and `X-Shiree-Signature`.
 
 ---
 
@@ -159,7 +159,15 @@ This server runs behind `nginxproxy/nginx-proxy` + `nginxproxy/acme-companion`. 
 
 ## HMAC verification (reference)
 
-The mock signs outbound callbacks with `sha256(SHARED_SECRET, body)`.
+The mock signs outbound callbacks with `HMAC-SHA256(SHARED_SECRET, body)`.
+
+The deployed product backends verify with their stored `secretHash` string as the HMAC key. If the admin secret entered in a product is `my-secret`, configure the mock callback key as:
+
+```bash
+python -c 'import hashlib; print(hashlib.sha256(b"my-secret").hexdigest())'
+```
+
+Use that output as `SHARED_SECRET`. See [../architecture.md](../architecture.md#callback-signing).
 
 To verify in Python:
 ```python
@@ -181,7 +189,7 @@ assert hmac.compare_digest(expected, provided)
 
 | Variable | Default | Description |
 |---|---|---|
-| `SHARED_SECRET` | `mock-secret-123` | Shared HMAC secret. Must match what you entered in the gateway config. |
+| `SHARED_SECRET` | SHA-256 of `mock-secret-123` | HMAC key. For deployed app callbacks, use the SHA-256 hex digest of the admin-entered secret. |
 | `PUBLIC_URL` | `https://mock-payment.tuvshin.dev` | Base URL for the `redirectUrl` returned to clients. |
 
 ---
@@ -190,4 +198,4 @@ assert hmac.compare_digest(expected, provided)
 
 - **State is in-memory.** Restarting the container clears all invoices. This is intentional — it's a mock.
 - One worker (`--workers 1`) keeps state consistent without needing Redis.
-- The app backend sends `User-Agent: tovloy-backend/1.0` on all outbound HTTP calls, which passes Cloudflare's bot check. The public domain (`mock-payment.tuvshin.dev`) works fine from inside Docker.
+- Product backends send their own identifying User-Agent on outbound calls. The public domain (`mock-payment.tuvshin.dev`) works from inside Docker.

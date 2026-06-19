@@ -24,6 +24,12 @@ from flask import Flask, request, jsonify, render_template, redirect
 app = Flask(__name__)
 SHARED_SECRET = os.environ.get("SHARED_SECRET", "mock-secret-123")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "https://mock-payment.tuvshin.dev").rstrip("/")
+CALLBACK_SIGNATURE_HEADERS = (
+    "X-Tovloy-Signature",
+    "X-Neelttei-Signature",
+    "X-Delibox-Signature",
+    "X-Shiree-Signature",
+)
 
 # In-memory store: { ref: { ref, amount, status, created_at, paid_at, callbackUrl, callbackFired } }
 _lock = threading.Lock()
@@ -49,13 +55,14 @@ def _fire_callback(ref: str):
     }).encode()
 
     sig = hmac_lib.new(SHARED_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    callback_headers = {
+        "Content-Type": "application/json",
+        **{header: f"sha256={sig}" for header in CALLBACK_SIGNATURE_HEADERS},
+    }
     req = urllib.request.Request(
         inv["callbackUrl"],
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "X-Tovloy-Signature": f"sha256={sig}",
-        },
+        headers=callback_headers,
     )
     try:
         with urllib.request.urlopen(req, timeout=8) as resp:

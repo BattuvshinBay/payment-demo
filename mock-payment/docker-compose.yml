@@ -6,7 +6,7 @@ services:
     ports:
       - "5099:5000"
     environment:
-      - SHARED_SECRET=${SHARED_SECRET:-mock-secret-123}
+      - SHARED_SECRET=${SHARED_SECRET:-c660bb3e54bfe647339fbedf7c3d42a9fa25b6588418d38a336d1e6e5f2743b8}
       - PUBLIC_URL=https://mock-payment.tuvshin.dev
       - VIRTUAL_HOST=mock-payment.tuvshin.dev
       - VIRTUAL_PORT=5000

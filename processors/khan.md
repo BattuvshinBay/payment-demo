@@ -1,5 +1,7 @@
 # Khanbank Payment Processor
 
+> **Provider research, not a client-app UI contract.** A Khanbank adapter owns statement polling, matching, and customer instructions. It must present that experience on its hosted page and expose the generic redirect/check contract in [../plan.md](../plan.md). Product frontends do not implement provider-specific polling.
+
 Khanbank provides a corporate banking API for checking incoming transfers. Unlike QPay there is no payment link or QR — the user simply makes a regular bank transfer to your account, and your system matches the transfer against pending orders by amount + reference code.
 
 ## How it works
