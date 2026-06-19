@@ -1,0 +1,19 @@
+services:
+  mock-payment:
+    build: .
+    container_name: mock_payment
+    restart: unless-stopped
+    ports:
+      - "5099:5000"
+    environment:
+      - SHARED_SECRET=${SHARED_SECRET:-mock-secret-123}
+      - PUBLIC_URL=https://mock-payment.tuvshin.dev
+      - VIRTUAL_HOST=mock-payment.tuvshin.dev
+      - VIRTUAL_PORT=5000
+      - LETSENCRYPT_HOST=mock-payment.tuvshin.dev
+      - LETSENCRYPT_EMAIL=admin@tovloy.com
+
+networks:
+  default:
+    name: nginx-proxy
+    external: true

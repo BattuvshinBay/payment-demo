@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock Payment — {{ ref }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f0fdf4; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+  .card { background: #fff; border-radius: 20px; padding: 36px 28px; max-width: 380px; width: 100%; box-shadow: 0 8px 40px rgba(0,0,0,.12); text-align: center; }
+  .logo { font-size: 40px; margin-bottom: 14px; }
+  h2 { font-size: 18px; font-weight: 700; color: #111; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: #6b7280; margin-bottom: 24px; }
+  .ref { font-family: monospace; background: #f3f4f6; padding: 8px 18px; border-radius: 8px; font-size: 15px; font-weight: 700; color: #374151; display: inline-block; margin-bottom: 8px; letter-spacing: .08em; }
+  .amount { font-size: 32px; font-weight: 800; color: #111; margin: 12px 0 24px; }
+  .qr { width: 200px; height: 200px; margin: 0 auto 24px; background: repeating-conic-gradient(#1f2937 0% 25%, #fff 0% 50%) 0 0 / 22px 22px; border: 4px solid #1f2937; border-radius: 10px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .qr-inner { position: absolute; background: #fff; padding: 6px 10px; border-radius: 6px; font-size: 11px; color: #6b7280; font-weight: 600; }
+  .btn-pay { display: block; width: 100%; padding: 15px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; border: none; background: #16a34a; color: #fff; margin-bottom: 12px; transition: background .15s; }
+  .btn-pay:hover { background: #15803d; }
+  .note { font-size: 11.5px; color: #9ca3af; margin-top: 16px; line-height: 1.7; }
+  .success { background: #f0fdf4; border: 2px solid #16a34a; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  .success-icon { font-size: 36px; margin-bottom: 8px; }
+  .success-text { font-size: 16px; font-weight: 700; color: #15803d; }
+  .back { display: inline-block; margin-top: 16px; font-size: 13px; color: #6b7280; text-decoration: none; }
+  .back:hover { color: #374151; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">🏦</div>
+  <h2>Mock Payment Processor</h2>
+  <div class="sub">Туршилтын төлбөрийн систем</div>
+
+  <div class="ref">{{ ref }}</div>
+  {% if inv.amount %}
+  <div class="amount">{{ "{:,}".format(inv.amount) }}₮</div>
+  {% endif %}
+
+  {% if paid %}
+    <div class="success">
+      <div class="success-icon">✅</div>
+      <div class="success-text">Төлбөр амжилттай!</div>
+      <div style="font-size:13px;color:#6b7280;margin-top:6px">{{ inv.paid_at }}</div>
+    </div>
+    {% if return_url %}
+      <a href="{{ return_url }}" class="btn-pay" style="display:block;text-decoration:none;margin-top:0">← Захиалга руу буцах</a>
+    {% else %}
+      <a href="/" class="back">← Dashboard руу буцах</a>
+    {% endif %}
+  {% else %}
+    <div class="qr"><span class="qr-inner">Fake QR</span></div>
+    <form method="post">
+      <button class="btn-pay" type="submit">✓ Төлбөр хийх (тест)</button>
+    </form>
+    <p class="note">
+      Энэ бол туршилтын систем. Жинхэнэ мөнгө шилжихгүй.<br>
+      Товчийг дарахад тухайн захиалгыг төлөгдсөн болгоно<br>
+      {% if inv.callbackUrl %}мөн <b>callback</b> илгээнэ.{% endif %}
+    </p>
+  {% endif %}
+</div>
+</body>
+</html>

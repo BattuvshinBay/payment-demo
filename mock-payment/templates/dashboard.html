@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock Payment Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 32px 24px; }
+  h1 { font-size: 20px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #64748b; margin-bottom: 28px; }
+  .secret-box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px 18px; margin-bottom: 28px; font-size: 13px; color: #94a3b8; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .secret-box code { font-family: monospace; color: #fbbf24; background: #0f172a; padding: 2px 8px; border-radius: 5px; }
+  .manual { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 18px; margin-bottom: 28px; }
+  .manual h3 { font-size: 13px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 12px; }
+  .manual-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .manual input { background: #0f172a; border: 1px solid #334155; color: #f1f5f9; border-radius: 7px; padding: 8px 12px; font-size: 13px; font-family: monospace; width: 160px; }
+  .manual input:focus { outline: none; border-color: #6366f1; }
+  .btn { padding: 8px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; }
+  .btn-green { background: #16a34a; color: #fff; }
+  .btn-green:hover { background: #15803d; }
+  .btn-blue { background: #2563eb; color: #fff; }
+  .btn-blue:hover { background: #1d4ed8; }
+  .btn-gray { background: #334155; color: #cbd5e1; }
+  .btn-gray:hover { background: #475569; }
+  .btn-red { background: #dc2626; color: #fff; }
+  .btn-red:hover { background: #b91c1c; }
+  table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; border: 1px solid #334155; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #64748b; padding: 10px 14px; border-bottom: 1px solid #334155; }
+  td { padding: 11px 14px; font-size: 13px; border-bottom: 1px solid #1e293b; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #263348; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; }
+  .badge-pending { background: #422006; color: #fb923c; }
+  .badge-paid { background: #052e16; color: #4ade80; }
+  .mono { font-family: monospace; font-size: 12px; }
+  .empty { text-align: center; padding: 48px; color: #475569; }
+  .cb-ok { color: #4ade80; }
+  .cb-err { color: #f87171; }
+  .cb-none { color: #475569; }
+  .actions { display: flex; gap: 6px; }
+  .refresh { float: right; font-size: 12px; color: #475569; }
+</style>
+</head>
+<body>
+
+<h1>🏦 Mock Payment Processor</h1>
+<p class="sub">mock-payment.tuvshin.dev — testing dashboard</p>
+
+<div class="secret-box">
+  <span>Shared secret:</span>
+  <code>{{ secret }}</code>
+  <span style="color:#475569">— used for HMAC on /check requests and outbound callbacks</span>
+</div>
+
+<div class="manual">
+  <h3>Manual controls</h3>
+  <div class="manual-row">
+    <form method="post" action="/admin/pay" style="display:flex;gap:8px;align-items:center">
+      <input name="ref" placeholder="REF (e.g. ABC123)" autocomplete="off" autofocus>
+      <button class="btn btn-green" type="submit">✓ Mark paid + fire callback</button>
+    </form>
+    <form method="post" action="/admin/reset" style="display:flex;gap:8px;align-items:center">
+      <input name="ref" placeholder="REF to reset">
+      <button class="btn btn-gray" type="submit">↺ Reset to pending</button>
+    </form>
+  </div>
+</div>
+
+<span class="refresh">Auto-refreshes every 5s · <a href="/" style="color:#6366f1">refresh now</a></span>
+<br><br>
+
+{% if invoices %}
+<table>
+  <thead>
+    <tr>
+      <th>Ref</th>
+      <th>Amount</th>
+      <th>Status</th>
+      <th>Created</th>
+      <th>Paid at</th>
+      <th>Callback URL</th>
+      <th>Callback status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for inv in invoices %}
+    <tr>
+      <td class="mono">{{ inv.ref }}</td>
+      <td class="mono">{% if inv.amount %}{{ "{:,}".format(inv.amount) }}₮{% else %}—{% endif %}</td>
+      <td>
+        {% if inv.status == "paid" %}
+          <span class="badge badge-paid">✓ paid</span>
+        {% else %}
+          <span class="badge badge-pending">⏳ pending</span>
+        {% endif %}
+      </td>
+      <td class="mono" style="color:#64748b">{{ inv.created_at }}</td>
+      <td class="mono" style="color:{% if inv.paid_at %}#4ade80{% else %}#475569{% endif %}">{{ inv.paid_at or "—" }}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#64748b;font-size:11px">{{ inv.callbackUrl or "—" }}</td>
+      <td>
+        {% if inv.lastCallbackStatus %}
+          {% if inv.lastCallbackStatus.startswith("2") %}
+            <span class="cb-ok mono">{{ inv.lastCallbackStatus }}</span>
+          {% else %}
+            <span class="cb-err mono">{{ inv.lastCallbackStatus }}</span>
+          {% endif %}
+        {% else %}
+          <span class="cb-none">—</span>
+        {% endif %}
+      </td>
+      <td>
+        <div class="actions">
+          {% if inv.status != "paid" %}
+          <form method="post" action="/admin/pay">
+            <input type="hidden" name="ref" value="{{ inv.ref }}">
+            <button class="btn btn-green" type="submit" style="padding:5px 10px;font-size:12px">Pay</button>
+          </form>
+          {% else %}
+          <form method="post" action="/admin/reset">
+            <input type="hidden" name="ref" value="{{ inv.ref }}">
+            <button class="btn btn-gray" type="submit" style="padding:5px 10px;font-size:12px">Reset</button>
+          </form>
+          {% endif %}
+          {% if inv.callbackUrl %}
+          <form method="post" action="/admin/fire-callback">
+            <input type="hidden" name="ref" value="{{ inv.ref }}">
+            <button class="btn btn-blue" type="submit" style="padding:5px 10px;font-size:12px">Callback</button>
+          </form>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">No invoices yet. Configure your app to use this mock and make a payment.</div>
+{% endif %}
+
+<script>setTimeout(() => location.reload(), 5000);</script>
+</body>
+</html>
