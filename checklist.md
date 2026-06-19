@@ -142,12 +142,18 @@ Backend outbound HTTP calls include `User-Agent: tovloy-backend/1.0` to pass Clo
 - ✅ `validate_table` response includes enabled `payment_gateways`
 - ✅ `restaurant_settings` response includes `payment_gateways`
 - ✅ `OrderReadSerializer` includes payment fields
+- ✅ Cash/COD + bank-transfer toggles and descriptions on Restaurant (migration 0013)
+- ✅ Public payment actions require the matching table QR token
+- ✅ Staff payment PATCH supports separate method and paid-status changes
+- ✅ Order-history row serializer includes payment fields
 
 ### Admin
 - ✅ Gateway CRUD in setup/account page (add, edit, delete, toggle enabled, secret shown once)
 - ✅ GenAI prompt with copy button in gateway form
 - ✅ Callback URL shown in edit mode
 - ✅ Manual "Шалгах" button per order in order history
+- ✅ Static cash/COD and bank-transfer settings beside external gateways
+- ✅ Separate paid-status toggle and click-to-close payment-method modal per order
 
 ### Frontend
 - ✅ Payment panel on `/sent` page — gateway rows with Төлөх / Шалгах
@@ -155,3 +161,4 @@ Backend outbound HTTP calls include `User-Agent: tovloy-backend/1.0` to pass Clo
 - ✅ Last selected method restored from sessionStorage
 - ✅ Paid state shown with timestamp
 - ✅ Order `id` + payment state passed via sessionStorage from CartScreen
+- ✅ Cash, transfer, and external gateways shown as one unified method list
